@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>租客 LINE 帳號綁定</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    body { margin: 0; padding: 20px; background: #f5f7fa; color: #222; }
+    .card { max-width: 480px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    .sub { margin: 0 0 18px; font-size: 13px; color: #666; }
+    .profile-box { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #f0f9f4; border: 1px solid #ccebd8; border-radius: 8px; margin-bottom: 16px; font-size: 14px; color: #0f5132; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    input { width: 100%; padding: 10px 12px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 15px; }
+    input:focus { outline: none; border-color: #06c755; }
+    button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #06c755; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #05b34c; }
+    button:disabled { background: #a3e4bd; cursor: not-allowed; }
+    .msg { margin-top: 14px; font-size: 14px; text-align: center; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>租客帳號綁定</h1>
+    <p class="sub">綁定後即可接收每月繳租提醒與通知</p>
+
+    <div class="profile-box" id="lineStatus">正在連線 LINE 帳號...</div>
+
+    <form id="bindForm">
+      <input type="hidden" id="lineUserId" name="lineUserId" />
+      <input type="hidden" id="lineDisplayName" name="lineDisplayName" />
+
+      <div class="field">
+        <label for="tenantName">承租人真實姓名 *</label>
+        <input type="text" id="tenantName" name="tenantName" placeholder="請輸入合約上的姓名" required />
+      </div>
+
+      <div class="field">
+        <label for="phone">手機號碼 *</label>
+        <input type="tel" id="phone" name="phone" placeholder="例如：0912345678" pattern="^09\d{8}$" required />
+      </div>
+
+      <button type="submit" id="submitBtn" disabled>確認綁定</button>
+      <div class="msg" id="statusMsg"></div>
+    </form>
+  </div>
+
+  <script>
+    const LIFF_ID = "YOUR_LIFF_ID";
+    const WEBHOOK_URL = "YOUR_MAKE_WEBHOOK_URL";
+
+    const lineStatusEl = document.getElementById("lineStatus");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusMsg = document.getElementById("statusMsg");
+    const form = document.getElementById("bindForm");
+
+    async function initLiff() {
+      try {
+        await liff.init({ liffId: LIFF_ID });
+
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+
+        const profile = await liff.getProfile();
+        document.getElementById("lineUserId").value = profile.userId;
+        document.getElementById("lineDisplayName").value = profile.displayName;
+
+        lineStatusEl.textContent = `已登入 LINE：${profile.displayName}`;
+        submitBtn.disabled = false;
+      } catch (err) {
+        lineStatusEl.style.background = "#fff3cd";
+        lineStatusEl.style.borderColor = "#ffecb5";
+        lineStatusEl.style.color = "#664d03";
+        lineStatusEl.textContent = "LIFF 初始化失敗（請確認是否在 LINE 內開啟或 LIFF ID 是否正確）";
+        console.error(err);
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const payload = {
+        action: "bind_tenant",
+        lineUserId: document.getElementById("lineUserId").value,
+        lineDisplayName: document.getElementById("lineDisplayName").value,
+        tenantName: form.tenantName.value.trim(),
+        phone: form.phone.value.trim(),
+        boundAt: new Date().toISOString()
+      };
+
+      if (!payload.lineUserId) {
+        statusMsg.style.color = "#842029";
+        statusMsg.textContent = "尚未取得 LINE 帳號資訊，請重新整理頁面。";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      statusMsg.style.color = "#555";
+      statusMsg.textContent = "資料核對與綁定中...";
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) throw new Error("HTTP " + res.status);
+
+        statusMsg.style.color = "#0f5132";
+        statusMsg.textContent = "綁定完成！視窗即將自動關閉...";
+
+        setTimeout(() => {
+          if (liff.isInClient()) {
+            liff.closeWindow();
+          }
+        }, 1500);
+      } catch (err) {
+        statusMsg.style.color = "#842029";
+        statusMsg.textContent = "綁定送出失敗，請稍後再試（" + err.message + "）";
+        submitBtn.disabled = false;
+      }
+    });
+
+    initLiff();
+  </script>
+</body>
+</html>
