@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>租客 LINE 帳號綁定</title>
+  <title>LINE 帳號綁定</title>
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
@@ -12,9 +12,20 @@
     h1 { margin: 0 0 8px; font-size: 20px; }
     .sub { margin: 0 0 18px; font-size: 13px; color: #666; }
     .profile-box { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #f0f9f4; border: 1px solid #ccebd8; border-radius: 8px; margin-bottom: 16px; font-size: 14px; color: #0f5132; }
-    .field { margin-bottom: 14px; }
-    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-    input { width: 100%; padding: 10px 12px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 15px; }
+    .field { margin-bottom: 16px; }
+    label.field-title { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .role-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .role-option { position: relative; }
+    .role-option input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; }
+    .role-option label {
+      display: block; text-align: center; padding: 12px; border: 1.5px solid #d0d7de;
+      border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; background: #fff; color: #444;
+      transition: all 0.15s ease;
+    }
+    .role-option input[type="radio"]:checked + label {
+      border-color: #06c755; background: #f0f9f4; color: #0f5132;
+    }
+    input[type="text"], input[type="tel"] { width: 100%; padding: 10px 12px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 15px; }
     input:focus { outline: none; border-color: #06c755; }
     button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #06c755; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
     button:hover { background: #05b34c; }
@@ -24,8 +35,8 @@
 </head>
 <body>
   <div class="card">
-    <h1>租客帳號綁定</h1>
-    <p class="sub">綁定後即可接收每月繳租提醒與通知</p>
+    <h1>LINE 帳號綁定</h1>
+    <p class="sub" id="subDesc">請選擇您的身分，綁定後即可接收相關通知</p>
 
     <div class="profile-box" id="lineStatus">正在連線 LINE 帳號...</div>
 
@@ -34,12 +45,26 @@
       <input type="hidden" id="lineDisplayName" name="lineDisplayName" />
 
       <div class="field">
-        <label for="tenantName">承租人真實姓名 *</label>
-        <input type="text" id="tenantName" name="tenantName" placeholder="請輸入合約上的姓名" required />
+        <label class="field-title">您的身分 *</label>
+        <div class="role-group">
+          <div class="role-option">
+            <input type="radio" id="roleTenant" name="role" value="tenant" checked />
+            <label for="roleTenant">我是房客</label>
+          </div>
+          <div class="role-option">
+            <input type="radio" id="roleLandlord" name="role" value="landlord" />
+            <label for="roleLandlord">我是房東</label>
+          </div>
+        </div>
       </div>
 
       <div class="field">
-        <label for="phone">手機號碼 *</label>
+        <label class="field-title" for="realName" id="nameLabel">承租人真實姓名 *</label>
+        <input type="text" id="realName" name="realName" placeholder="請輸入合約上的姓名" required />
+      </div>
+
+      <div class="field">
+        <label class="field-title" for="phone">手機號碼 *</label>
         <input type="tel" id="phone" name="phone" placeholder="例如：0912345678" pattern="^09\d{8}$" required />
       </div>
 
@@ -56,6 +81,21 @@
     const submitBtn = document.getElementById("submitBtn");
     const statusMsg = document.getElementById("statusMsg");
     const form = document.getElementById("bindForm");
+    const nameLabel = document.getElementById("nameLabel");
+    const subDesc = document.getElementById("subDesc");
+
+    // 切換房客／房東時，動態更新畫面文字提示
+    document.querySelectorAll('input[name="role"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        if (e.target.value === "landlord") {
+          nameLabel.textContent = "房東真實姓名 *";
+          subDesc.textContent = "綁定後即可接收物件收租與管理通知";
+        } else {
+          nameLabel.textContent = "承租人真實姓名 *";
+          subDesc.textContent = "綁定後即可接收每月繳租提醒與通知";
+        }
+      });
+    });
 
     async function initLiff() {
       try {
@@ -84,11 +124,15 @@
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
 
+      const selectedRole = document.querySelector('input[name="role"]:checked').value;
+
       const payload = {
-        action: "bind_tenant",
+        action: "bind_account",
+        role: selectedRole, // "tenant"（房客）或 "landlord"（房東）
+        roleLabel: selectedRole === "landlord" ? "房東" : "房客",
         lineUserId: document.getElementById("lineUserId").value,
         lineDisplayName: document.getElementById("lineDisplayName").value,
-        tenantName: form.tenantName.value.trim(),
+        realName: form.realName.value.trim(),
         phone: form.phone.value.trim(),
         boundAt: new Date().toISOString()
       };
@@ -113,21 +157,3 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
 
         statusMsg.style.color = "#0f5132";
-        statusMsg.textContent = "綁定完成！視窗即將自動關閉...";
-
-        setTimeout(() => {
-          if (liff.isInClient()) {
-            liff.closeWindow();
-          }
-        }, 1500);
-      } catch (err) {
-        statusMsg.style.color = "#842029";
-        statusMsg.textContent = "綁定送出失敗，請稍後再試（" + err.message + "）";
-        submitBtn.disabled = false;
-      }
-    });
-
-    initLiff();
-  </script>
-</body>
-</html>
