@@ -14,6 +14,7 @@
     .profile-box { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #f0f9f4; border: 1px solid #ccebd8; border-radius: 8px; margin-bottom: 16px; font-size: 14px; color: #0f5132; word-break: break-all; }
     .field { margin-bottom: 16px; }
     label.field-title { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .role-section { display: none; }
     .role-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .role-option { position: relative; }
     .role-option input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; }
@@ -25,8 +26,13 @@
     .role-option input[type="radio"]:checked + label {
       border-color: #06c755; background: #f0f9f4; color: #0f5132;
     }
-    input[type="text"], input[type="tel"] { width: 100%; padding: 10px 12px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 15px; }
-    input:focus { outline: none; border-color: #06c755; }
+    input[type="text"], input[type="tel"], select {
+      width: 100%; padding: 10px 12px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 15px; background: #fff;
+    }
+    input:focus, select:focus { outline: none; border-color: #06c755; }
+    .section-divider { border-top: 1px dashed #d0d7de; margin: 20px 0 16px; padding-top: 14px; }
+    .section-title { font-size: 14px; font-weight: 700; color: #0f5132; margin: 0 0 12px; }
+    .two-col { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 10px; }
     button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #06c755; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
     button:hover { background: #05b34c; }
     button:disabled { background: #a3e4bd; cursor: not-allowed; }
@@ -36,7 +42,7 @@
 <body>
   <div class="card">
     <h1>LINE 帳號綁定</h1>
-    <p class="sub" id="subDesc">請選擇您的身分，綁定後即可接收相關通知</p>
+    <p class="sub" id="subDesc">綁定後即可接收每月繳租提醒與通知</p>
 
     <div class="profile-box" id="lineStatus">正在連線 LINE 帳號...</div>
 
@@ -44,7 +50,7 @@
       <input type="hidden" id="lineUserId" name="lineUserId" />
       <input type="hidden" id="lineDisplayName" name="lineDisplayName" />
 
-      <div class="field">
+      <div class="field role-section" id="roleSection">
         <label class="field-title">您的身分 *</label>
         <div class="role-group">
           <div class="role-option">
@@ -68,6 +74,32 @@
         <input type="tel" id="phone" name="phone" placeholder="例如：0912345678" pattern="^09\d{8}$" required />
       </div>
 
+      <div class="section-divider" id="emergencySection">
+        <div class="section-title">緊急聯絡人資料</div>
+        <div class="field two-col">
+          <div>
+            <label class="field-title" for="emergencyContact">緊急聯絡人 *</label>
+            <input type="text" id="emergencyContact" name="emergencyContact" placeholder="請輸入姓名" required />
+          </div>
+          <div>
+            <label class="field-title" for="emergencyRelation">關係 *</label>
+            <select id="emergencyRelation" name="emergencyRelation" required>
+              <option value="" disabled selected>請選擇</option>
+              <option value="父母">父母</option>
+              <option value="配偶">配偶</option>
+              <option value="子女">子女</option>
+              <option value="兄弟姊妹">兄弟姊妹</option>
+              <option value="親友">親友</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-title" for="emergencyPhone">緊急聯絡人電話 *</label>
+          <input type="tel" id="emergencyPhone" name="emergencyPhone" placeholder="例如：0912345678" pattern="^09\d{8}$" required />
+        </div>
+      </div>
+
       <button type="submit" id="submitBtn" disabled>確認綁定</button>
       <div class="msg" id="statusMsg"></div>
     </form>
@@ -83,6 +115,12 @@
     const form = document.getElementById("bindForm");
     const nameLabel = document.getElementById("nameLabel");
     const subDesc = document.getElementById("subDesc");
+    const emergencySection = document.getElementById("emergencySection");
+    const emergencyInputs = [
+      document.getElementById("emergencyContact"),
+      document.getElementById("emergencyRelation"),
+      document.getElementById("emergencyPhone")
+    ];
 
     function showMsg(text, type) {
       statusMsg.style.display = "block";
@@ -104,9 +142,13 @@
         if (e.target.value === "landlord") {
           nameLabel.textContent = "房東真實姓名 *";
           subDesc.textContent = "綁定後即可接收物件收租與管理通知";
+          emergencySection.style.display = "none";
+          emergencyInputs.forEach((el) => { el.required = false; el.value = ""; });
         } else {
           nameLabel.textContent = "承租人真實姓名 *";
           subDesc.textContent = "綁定後即可接收每月繳租提醒與通知";
+          emergencySection.style.display = "block";
+          emergencyInputs.forEach((el) => { el.required = true; });
         }
       });
     });
@@ -142,6 +184,9 @@
         lineDisplayName: document.getElementById("lineDisplayName").value,
         realName: form.realName.value.trim(),
         phone: form.phone.value.trim(),
+        emergencyContact: form.emergencyContact.value.trim(),
+        emergencyRelation: form.emergencyRelation.value,
+        emergencyPhone: form.emergencyPhone.value.trim(),
         boundAt: new Date().toISOString()
       };
 
